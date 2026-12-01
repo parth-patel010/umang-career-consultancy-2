@@ -143,20 +143,6 @@ export default function Navbar({ site = siteContent }: { site?: SiteContent }) {
                         Founder&apos;s Message
                       </Link>
                       <Link
-                        href="/our-team"
-                        onClick={() => {
-                          setActiveItem("About Us");
-                          setOpenDropdown(null);
-                        }}
-                        className="block pb-2.5 text-[15px] font-medium text-slate-700 hover:text-[#e52928] border-b border-dotted border-gray-300 transition-colors"
-                      >
-                        Our Team
-                      </Link>
-                    </div>
-
-                    {/* Column 3 */}
-                    <div className="space-y-4">
-                      <Link
                         href="/gallery"
                         onClick={() => {
                           setActiveItem("About Us");
@@ -166,6 +152,10 @@ export default function Navbar({ site = siteContent }: { site?: SiteContent }) {
                       >
                         Gallery
                       </Link>
+                    </div>
+
+                    {/* Column 3 */}
+                    <div className="space-y-4">
                       <Link
                         href="/testimonials"
                         onClick={() => {
@@ -782,7 +772,6 @@ export default function Navbar({ site = siteContent }: { site?: SiteContent }) {
                     { label: "Gallery", href: "/gallery" },
                     { label: "Google Reviews", href: "/testimonials" },
                     { label: "Our Vision and Our Mission", href: "/about-us/vision-mission" },
-                    { label: "Our Team", href: "/our-team" },
                   ].map((sub) => (
                     <Link
                       key={sub.label}
