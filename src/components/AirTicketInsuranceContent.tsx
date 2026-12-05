@@ -4,6 +4,7 @@ import { sendFormInquiry } from "@/lib/inquiries/web3forms";
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import InstagramReelCard from "@/components/InstagramReelCard";
 
 /* -------------------------------------------------------------
    SVG ICONS (Crisp, High-Definition Vector SVGs)
@@ -617,6 +618,63 @@ export default function AirTicketInsuranceContent() {
               </div>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      {/* ================= INSTAGRAM REEL SHOWCASE: FLIGHT TICKET BOOKING ================= */}
+      <section className="w-full py-14 sm:py-20 bg-slate-50/80 border-b border-slate-200/60">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-red-100/80 text-[#e52928] text-xs font-bold uppercase tracking-wider">
+                Flight Desk In Action
+              </div>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#0a1e38] tracking-tight leading-tight">
+                Book Your Flights with{" "}
+                <span className="text-[#e52928]">Zero Travel Stress</span>
+              </h2>
+              <p className="text-base text-slate-600 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+                From special student extra-baggage tariffs to free automated web check-in and WhatsApp boarding pass delivery 2 hours before departure, see how we simplify international and domestic air travel.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 text-left">
+                <div className="p-4 rounded-xl bg-white border border-slate-200/80 shadow-xs">
+                  <div className="font-bold text-[#0a1e38] text-sm">Best Airfares</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Domestic &amp; international student/group rates.</div>
+                </div>
+                <div className="p-4 rounded-xl bg-white border border-slate-200/80 shadow-xs">
+                  <div className="font-bold text-[#0a1e38] text-sm">Free Auto Check-In</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Boarding passes sent directly on WhatsApp.</div>
+                </div>
+                <div className="p-4 rounded-xl bg-white border border-slate-200/80 shadow-xs">
+                  <div className="font-bold text-[#0a1e38] text-sm">Full Support</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Transit guidance &amp; flexible payment options.</div>
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+                <a
+                  href="https://wa.me/919173186109?text=Hello%20Umang%20Career%20Consultancy%2C%20I%20would%20like%20to%20book%20a%20flight%20ticket."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition-transform hover:scale-105"
+                >
+                  <WhatsAppIcon className="w-4 h-4 fill-white" />
+                  <span>Get Flight Quote on WhatsApp</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 flex justify-center">
+              <InstagramReelCard
+                reelId="DfKG-0HINd0"
+                permalink="https://www.instagram.com/reel/DfKG-0HINd0/"
+                title="Umang Career Consultancy - Flight Ticket Booking Reel"
+                buttonLabel="Watch on Instagram (@umangcareer2022)"
+                caption="Official Reel • @umangcareer2022"
+              />
+            </div>
           </div>
         </div>
       </section>

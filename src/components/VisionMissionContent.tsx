@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import InstagramReelCard from "@/components/InstagramReelCard";
 import founderPhoto from "../../public/founder-photo-v6.jpg";
 
 export default function VisionMissionContent() {
@@ -242,6 +243,44 @@ export default function VisionMissionContent() {
 
           </div>
 
+        </div>
+      </section>
+
+      {/* ================= INSTAGRAM REEL SHOWCASE: VISION & MISSION ================= */}
+      <section className="w-full bg-white py-14 sm:py-20 border-b border-slate-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-red-50 border border-red-100 text-[#e52928] text-xs font-bold uppercase tracking-wider">
+                Our Purpose In Motion
+              </div>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#0a1e38] tracking-tight leading-tight">
+                Honest Guidance.{" "}
+                <span className="text-[#e52928]">Approved Futures.</span>
+              </h2>
+              <p className="text-base sm:text-lg text-slate-700 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+                Watch how our mission translates into real-world student success, transparent visa counseling, and stress-free global journeys every day at Umang Career Consultancy.
+              </p>
+              <div className="p-5 rounded-2xl bg-slate-50 border-l-4 border-[#e52928] text-left">
+                <p className="text-sm sm:text-base font-semibold text-[#0a1e38]">
+                  &ldquo;Clear Truth. Confident Journeys. Real Dreams. Zero Stress.&rdquo;
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  — Umang Career Consultancy, Vadodara
+                </p>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 flex justify-center">
+              <InstagramReelCard
+                reelId="DfXMVQdou44"
+                permalink="https://www.instagram.com/reel/DfXMVQdou44/"
+                title="Umang Career Consultancy - Vision and Mission Instagram Reel"
+                buttonLabel="Watch on Instagram (@umangcareer2022)"
+                caption="Official Reel • @umangcareer2022"
+              />
+            </div>
+          </div>
         </div>
       </section>
 
