@@ -5,8 +5,13 @@ import Link from "next/link";
 import CmsImage from "@/components/CmsImage";
 import { siteContent, type SiteContent } from "@/content/cmsDefaults";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import { useGoogleReviews } from "@/lib/reviews/googleReviews";
 
 export default function Footer({ site = siteContent }: { site?: SiteContent }) {
+  const { averageRating, totalReviewCount } = useGoogleReviews();
+  const displayRating = `${Number.isInteger(averageRating) ? averageRating : averageRating.toFixed(1)}/5`;
+  const displayCount = `(${totalReviewCount} Review${totalReviewCount === 1 ? "" : "s"})`;
+
   return (
     <footer className="w-full bg-[#07172b] text-white pt-16 pb-8 border-t border-slate-800/80">
       <div className="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16">
@@ -28,8 +33,12 @@ export default function Footer({ site = siteContent }: { site?: SiteContent }) {
                 />
               </Link>
 
-              {/* Google Rating Pill */}
-              <div className="flex items-center gap-2 mb-6 text-xs text-slate-300">
+              {/* Google Rating Pill (auto-synced with Google Reviews) */}
+              <Link
+                href="/testimonials"
+                className="inline-flex items-center gap-2 mb-6 text-xs text-slate-300 hover:text-white transition-colors"
+                title="View 4★ and 5★ Google Reviews"
+              >
                 <span className="w-5 h-5 flex items-center justify-center font-bold text-base text-[#10b981]">
                   G
                 </span>
@@ -40,9 +49,9 @@ export default function Footer({ site = siteContent }: { site?: SiteContent }) {
                     </svg>
                   ))}
                 </div>
-                <span className="font-semibold text-white">{site.rating}</span>
-                <span className="text-slate-400">{site.reviewCount}</span>
-              </div>
+                <span className="font-semibold text-white">{displayRating}</span>
+                <span className="text-slate-400">{displayCount}</span>
+              </Link>
             </div>
 
             {/* Social Media Circular Buttons matching reference */}

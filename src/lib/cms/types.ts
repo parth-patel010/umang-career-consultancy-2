@@ -11,9 +11,21 @@ export interface ContactSubmission {
   emailed: boolean;
 }
 
+export interface CmsSuccessStory {
+  id: string;
+  name: string;
+  from: string;
+  visa: string;
+  imageSrc: string;
+  description?: string;
+  createdAt?: string;
+}
+
 export interface CmsData {
   submissions: ContactSubmission[];
   mediaOverrides: Record<string, string>;
   contentOverrides: Record<string, string>;
+  customStories?: CmsSuccessStory[];
+  hiddenDefaultStoryIds?: string[];
   updatedAt: string;
 }

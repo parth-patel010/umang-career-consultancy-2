@@ -14,7 +14,7 @@ export const siteContent = {
   address:
     "First Floor 25 Shree Siddeshwar Plaza, Beside Super Bakery, New VIP road, Vadodara Gujarat. 390019",
   rating: "5/5",
-  reviewCount: "(2 Reviews)",
+  reviewCount: "(6 Reviews)",
   facebook: "https://facebook.com",
   instagram: "https://www.instagram.com/umangcareer2022/",
   youtube: "https://youtube.com",

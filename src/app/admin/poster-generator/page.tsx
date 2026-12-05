@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { addGalleryStory } from "@/lib/gallery/storiesStore";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 const GALLERY_POSTERS = [
@@ -116,12 +117,20 @@ export default function PosterGeneratorPage() {
 
   // References
   const [personPhoto, setPersonPhoto] = useState<string | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<string>("success-story-8.jpg");
+  const [selectedTemplate, setSelectedTemplate] = useState<string>(() => {
+    const idx = Math.floor(Math.random() * GALLERY_POSTERS.length);
+    return GALLERY_POSTERS[idx]?.id || "success-story-8.jpg";
+  });
 
   // Prompt & Options
   const [customPrompt, setCustomPrompt] = useState("");
   const [showPromptEditor, setShowPromptEditor] = useState(false);
-  const [apiKey, setApiKey] = useState(DEFAULT_API_KEY);
+  const [apiKey, setApiKey] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("umang_openrouter_key") || DEFAULT_API_KEY;
+    }
+    return DEFAULT_API_KEY;
+  });
   const [showApiSettings, setShowApiSettings] = useState(false);
   const [model] = useState("openai/gpt-image-2.5-sunburst");
 
@@ -130,30 +139,16 @@ export default function PosterGeneratorPage() {
   const [generationTime, setGenerationTime] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
+  const [savedToGallery, setSavedToGallery] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Randomize Reference 2 on first load
-  useEffect(() => {
-    const randomIdx = Math.floor(Math.random() * GALLERY_POSTERS.length);
-    setSelectedTemplate(GALLERY_POSTERS[randomIdx].id);
-    const storedKey = typeof window !== "undefined" ? localStorage.getItem("umang_openrouter_key") : null;
-    if (storedKey) {
-      setApiKey(storedKey);
-    } else if (DEFAULT_API_KEY) {
-      setApiKey(DEFAULT_API_KEY);
-    }
-  }, []);
-
   // Timer while loading
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (loading) {
-      setGenerationTime(0);
-      interval = setInterval(() => {
-        setGenerationTime((prev) => prev + 1);
-      }, 1000);
-    }
+    if (!loading) return;
+    const interval = setInterval(() => {
+      setGenerationTime((prev) => prev + 1);
+    }, 1000);
     return () => clearInterval(interval);
   }, [loading]);
 
@@ -199,8 +194,10 @@ export default function PosterGeneratorPage() {
     }
 
     setError(null);
+    setGenerationTime(0);
     setLoading(true);
     setGeneratedImage(null);
+    setSavedToGallery(false);
 
     try {
       // 1. Prepare Reference 2 (template poster as base64 data URI)
@@ -287,7 +284,7 @@ export default function PosterGeneratorPage() {
         });
 
         const orText = await orResponse.text();
-        let orData: any;
+        let orData: { error?: { message?: string } | string; data?: { b64_json?: string; url?: string }[] };
         try {
           orData = JSON.parse(orText);
         } catch {
@@ -295,7 +292,9 @@ export default function PosterGeneratorPage() {
         }
 
         if (!orResponse.ok || orData.error) {
-          throw new Error(orData.error?.message || orData.error || "Failed to generate poster with OpenRouter");
+          const errMsg =
+            typeof orData.error === "string" ? orData.error : orData.error?.message;
+          throw new Error(errMsg || "Failed to generate poster with OpenRouter");
         }
 
         const first = orData.data?.[0];
@@ -309,8 +308,8 @@ export default function PosterGeneratorPage() {
       }
 
       setGeneratedImage(generatedUrl);
-    } catch (err: any) {
-      setError(err.message || "An error occurred while generating the poster.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred while generating the poster.");
     } finally {
       setLoading(false);
     }
@@ -771,6 +770,28 @@ export default function PosterGeneratorPage() {
                       <span>Open Full Size</span>
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    disabled={savedToGallery}
+                    onClick={async () => {
+                      await addGalleryStory({
+                        name: candidateName.trim() || "Achiever",
+                        from: university.trim() || "Vadodara, Gujarat",
+                        visa: `${selectedCountry} ${visaType}`.trim(),
+                        description: course.trim() ? `Program: ${course.trim()}` : undefined,
+                        imageSrc: generatedImage,
+                      });
+                      setSavedToGallery(true);
+                    }}
+                    className={`w-full py-2.5 px-4 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 ${
+                      savedToGallery
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-[#e52928] hover:bg-[#c91e1d] text-white"
+                    }`}
+                  >
+                    {savedToGallery ? "✓ Added to Success Stories Gallery!" : "+ Add Directly to Gallery"}
+                  </button>
                 </div>
               ) : (
                 <div className="aspect-square w-full rounded-xl bg-slate-50 border border-slate-200 flex flex-col items-center justify-center p-6 text-center text-slate-400">
