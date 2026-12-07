@@ -87,6 +87,32 @@ export const DEFAULT_STORIES: SuccessStoryItem[] = [
 const CUSTOM_STORIES_KEY = "umang_gallery_custom_stories_v1";
 const HIDDEN_DEFAULTS_KEY = "umang_gallery_hidden_defaults_v1";
 export const STORIES_UPDATED_EVENT = "umang:stories-updated";
+export const CLOUDFLARE_CMS_API =
+  process.env.NEXT_PUBLIC_UMANG_CMS_API_URL?.trim() ||
+  "https://umang-cms-api.inquiry-pmwebsolutions.workers.dev";
+
+async function requestStoriesApi(pathAndQuery: string, init?: RequestInit) {
+  const endpoints = [`${CLOUDFLARE_CMS_API}/stories`, `/api/${pathAndQuery}`];
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, { ...init, cache: "no-store" });
+      const contentType = res.headers.get("content-type") || "";
+      if (res.ok && contentType.includes("application/json")) {
+        const data = (await res.json()) as {
+          persisted?: boolean;
+          customStories?: SuccessStoryItem[];
+          hiddenDefaultIds?: string[];
+        };
+        if (data?.persisted) {
+          return data;
+        }
+      }
+    } catch {
+      // try next endpoint
+    }
+  }
+  return null;
+}
 
 export interface GalleryState {
   customStories: SuccessStoryItem[];
@@ -159,30 +185,18 @@ export async function loadGalleryState(): Promise<GalleryState> {
     };
   }
 
-  try {
-    const res = await fetch("/api/public/stories", { cache: "no-store" });
-    const contentType = res.headers.get("content-type") || "";
-    if (res.ok && contentType.includes("application/json")) {
-      const data = (await res.json()) as {
-        persisted?: boolean;
-        customStories?: SuccessStoryItem[];
-        hiddenDefaultIds?: string[];
-      };
-      if (data.persisted) {
-        const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
-        const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
-        localStorage.setItem(CUSTOM_STORIES_KEY, JSON.stringify(serverCustom));
-        localStorage.setItem(HIDDEN_DEFAULTS_KEY, JSON.stringify(serverHidden));
-        return {
-          customStories: serverCustom,
-          hiddenDefaultIds: serverHidden,
-          allStories: mergeStories(serverCustom, serverHidden),
-          storageMode: "server",
-        };
-      }
-    }
-  } catch {
-    // Graceful fallback to local storage
+  const data = await requestStoriesApi("public/stories", { method: "GET" });
+  if (data) {
+    const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
+    const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
+    localStorage.setItem(CUSTOM_STORIES_KEY, JSON.stringify(serverCustom));
+    localStorage.setItem(HIDDEN_DEFAULTS_KEY, JSON.stringify(serverHidden));
+    return {
+      customStories: serverCustom,
+      hiddenDefaultIds: serverHidden,
+      allStories: mergeStories(serverCustom, serverHidden),
+      storageMode: "server",
+    };
   }
 
   return {
@@ -203,41 +217,31 @@ export async function addGalleryStory(
     isDefault: false,
   };
 
-  let persistedToServer = false;
-  try {
-    const res = await fetch("/api/admin/stories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "add", story }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    if (res.ok && contentType.includes("application/json")) {
-      const data = await res.json();
-      if (data.persisted) {
-        persistedToServer = true;
-        const serverCustom = Array.isArray(data.customStories) ? data.customStories : [story];
-        const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
-        writeLocalState(serverCustom, serverHidden);
-        return {
-          persistedToServer: true,
-          state: {
-            customStories: serverCustom,
-            hiddenDefaultIds: serverHidden,
-            allStories: mergeStories(serverCustom, serverHidden),
-            storageMode: "server",
-          },
-        };
-      }
-    }
-  } catch {
-    // fallback to browser storage
+  const data = await requestStoriesApi("admin/stories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "add", story }),
+  });
+  if (data) {
+    const serverCustom = Array.isArray(data.customStories) ? data.customStories : [story];
+    const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
+    writeLocalState(serverCustom, serverHidden);
+    return {
+      persistedToServer: true,
+      state: {
+        customStories: serverCustom,
+        hiddenDefaultIds: serverHidden,
+        allStories: mergeStories(serverCustom, serverHidden),
+        storageMode: "server",
+      },
+    };
   }
 
   const nextCustom = [story, ...readLocalCustomStories()];
   const hidden = readLocalHiddenDefaults();
   writeLocalState(nextCustom, hidden);
   return {
-    persistedToServer,
+    persistedToServer: false,
     state: {
       customStories: nextCustom,
       hiddenDefaultIds: hidden,
@@ -251,29 +255,21 @@ export async function updateGalleryStory(
   id: string,
   patch: Partial<Pick<SuccessStoryItem, "name" | "from" | "visa" | "imageSrc" | "description">>
 ): Promise<GalleryState> {
-  try {
-    const res = await fetch("/api/admin/stories", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, patch }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    if (res.ok && contentType.includes("application/json")) {
-      const data = await res.json();
-      if (data.persisted) {
-        const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
-        const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
-        writeLocalState(serverCustom, serverHidden);
-        return {
-          customStories: serverCustom,
-          hiddenDefaultIds: serverHidden,
-          allStories: mergeStories(serverCustom, serverHidden),
-          storageMode: "server",
-        };
-      }
-    }
-  } catch {
-    // fallback
+  const data = await requestStoriesApi("admin/stories", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, patch }),
+  });
+  if (data) {
+    const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
+    const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
+    writeLocalState(serverCustom, serverHidden);
+    return {
+      customStories: serverCustom,
+      hiddenDefaultIds: serverHidden,
+      allStories: mergeStories(serverCustom, serverHidden),
+      storageMode: "server",
+    };
   }
 
   const nextCustom = readLocalCustomStories().map((s) =>
@@ -290,29 +286,21 @@ export async function updateGalleryStory(
 }
 
 export async function deleteGalleryStory(id: string): Promise<GalleryState> {
-  try {
-    const res = await fetch("/api/admin/stories", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    if (res.ok && contentType.includes("application/json")) {
-      const data = await res.json();
-      if (data.persisted) {
-        const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
-        const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
-        writeLocalState(serverCustom, serverHidden);
-        return {
-          customStories: serverCustom,
-          hiddenDefaultIds: serverHidden,
-          allStories: mergeStories(serverCustom, serverHidden),
-          storageMode: "server",
-        };
-      }
-    }
-  } catch {
-    // fallback
+  const data = await requestStoriesApi("admin/stories", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  if (data) {
+    const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
+    const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
+    writeLocalState(serverCustom, serverHidden);
+    return {
+      customStories: serverCustom,
+      hiddenDefaultIds: serverHidden,
+      allStories: mergeStories(serverCustom, serverHidden),
+      storageMode: "server",
+    };
   }
 
   const nextCustom = readLocalCustomStories().filter((s) => s.id !== id);
@@ -332,29 +320,21 @@ export async function toggleDefaultStoryVisibility(defaultId: string): Promise<G
     ? currentHidden.filter((id) => id !== defaultId)
     : [...currentHidden, defaultId];
 
-  try {
-    const res = await fetch("/api/admin/stories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "toggleDefault", defaultId }),
-    });
-    const contentType = res.headers.get("content-type") || "";
-    if (res.ok && contentType.includes("application/json")) {
-      const data = await res.json();
-      if (data.persisted) {
-        const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
-        const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
-        writeLocalState(serverCustom, serverHidden);
-        return {
-          customStories: serverCustom,
-          hiddenDefaultIds: serverHidden,
-          allStories: mergeStories(serverCustom, serverHidden),
-          storageMode: "server",
-        };
-      }
-    }
-  } catch {
-    // fallback
+  const data = await requestStoriesApi("admin/stories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "toggleDefault", defaultId }),
+  });
+  if (data) {
+    const serverCustom = Array.isArray(data.customStories) ? data.customStories : [];
+    const serverHidden = Array.isArray(data.hiddenDefaultIds) ? data.hiddenDefaultIds : [];
+    writeLocalState(serverCustom, serverHidden);
+    return {
+      customStories: serverCustom,
+      hiddenDefaultIds: serverHidden,
+      allStories: mergeStories(serverCustom, serverHidden),
+      storageMode: "server",
+    };
   }
 
   const custom = readLocalCustomStories();

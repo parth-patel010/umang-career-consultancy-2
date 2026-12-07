@@ -86,7 +86,7 @@ export default function SuccessStoriesContent() {
                 className="group bg-white rounded-2xl border border-gray-100 shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col"
               >
                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-slate-50">
-                  {story.imageSrc.startsWith("data:") ? (
+                  {story.imageSrc.startsWith("data:") || story.imageSrc.startsWith("http") ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={story.imageSrc}

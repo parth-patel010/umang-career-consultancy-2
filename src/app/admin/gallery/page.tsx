@@ -157,12 +157,12 @@ export default function AdminGalleryAndReviewsPage() {
   async function handleSaveReviewSettings(e: React.FormEvent) {
     e.preventDefault();
     const parsedOverride = manualCountInput.trim() ? Number(manualCountInput.trim()) : null;
-    saveGoogleReviewsSettings({
+    await saveGoogleReviewsSettings({
       apiKey: googleKey,
       manualReviewCount: parsedOverride && Number.isFinite(parsedOverride) ? parsedOverride : null,
     });
     await refreshReviews(true);
-    setReviewsSavedMsg("Google Review settings saved & refreshed!");
+    setReviewsSavedMsg("Google Review settings saved globally & refreshed!");
     setTimeout(() => setReviewsSavedMsg(""), 3500);
   }
 
