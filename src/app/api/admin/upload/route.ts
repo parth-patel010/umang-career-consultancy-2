@@ -1,9 +1,8 @@
 import { randomUUID } from "crypto";
 import path from "path";
-import { writeFile } from "fs/promises";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, unauthorizedResponse } from "@/lib/cms/auth";
-import { getUploadsDir } from "@/lib/cms/store";
+import { saveUploadedImageAsync } from "@/lib/cms/store";
 
 export const runtime = "nodejs";
 
@@ -62,9 +61,8 @@ export async function POST(request: NextRequest) {
     const filename = `${Date.now()}-${randomUUID().slice(0, 8)}${extension}`;
     const buffer = Buffer.from(await file.arrayBuffer());
 
-    const uploadsDir = getUploadsDir();
-    await writeFile(path.join(uploadsDir, filename), buffer);
-    return NextResponse.json({ url: `/uploads/${filename}`, filename });
+    const url = await saveUploadedImageAsync(filename, buffer, contentType);
+    return NextResponse.json({ url, filename });
   } catch (error) {
     console.error("Admin upload failed:", error);
     return NextResponse.json(

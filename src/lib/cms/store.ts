@@ -1,12 +1,12 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { del, list, put } from "@vercel/blob";
 import { CmsData } from "./types";
 
 const isVercel = Boolean(process.env.VERCEL);
+const hasBlobStore = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
-// On Vercel the deploy filesystem is read-only except /tmp, and /tmp is not
-// persistent across invocations — CMS writes and uploads only last for that instance.
 const DATA_DIR = isVercel
   ? path.join(os.tmpdir(), "umang-cms-data")
   : path.join(process.cwd(), "data");
@@ -15,11 +15,19 @@ const UPLOADS_DIR = isVercel
   ? path.join(os.tmpdir(), "umang-cms-uploads")
   : path.join(process.cwd(), "public", "uploads");
 
+const BLOB_CMS_PATH = "cms/cms-data.json";
+
+export function isBlobConfigured() {
+  return hasBlobStore;
+}
+
 export function defaultCmsData(): CmsData {
   return {
     submissions: [],
     mediaOverrides: {},
     contentOverrides: {},
+    customStories: [],
+    hiddenDefaultStoryIds: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -43,7 +51,6 @@ export function getUploadsDir() {
 }
 
 function readCmsDataLocal(): CmsData {
-  // Reads must never write. Missing or unreadable cms.json → defaults.
   try {
     if (!fs.existsSync(CMS_FILE)) {
       return defaultCmsData();
@@ -69,6 +76,22 @@ function writeCmsDataLocal(data: CmsData) {
 }
 
 export async function readCmsDataAsync(): Promise<CmsData> {
+  if (hasBlobStore) {
+    try {
+      const { blobs } = await list({ prefix: BLOB_CMS_PATH, limit: 10 });
+      const blob = blobs.find((item) => item.pathname === BLOB_CMS_PATH) || blobs[0];
+      if (!blob) {
+        return readCmsDataLocal();
+      }
+      const res = await fetch(`${blob.url}?t=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) {
+        const parsed = (await res.json()) as Partial<CmsData>;
+        return { ...defaultCmsData(), ...parsed };
+      }
+    } catch (error) {
+      console.error("Failed to read CMS data from Vercel Blob:", error);
+    }
+  }
   return readCmsDataLocal();
 }
 
@@ -77,6 +100,18 @@ export async function writeCmsDataAsync(data: CmsData) {
     ...data,
     updatedAt: new Date().toISOString(),
   };
+
+  if (hasBlobStore) {
+    await put(BLOB_CMS_PATH, JSON.stringify(payload, null, 2), {
+      access: "public",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+      cacheControlMaxAge: 0,
+    });
+    return payload;
+  }
+
   writeCmsDataLocal(payload);
   return payload;
 }
@@ -85,4 +120,35 @@ export async function updateCmsDataAsync(updater: (current: CmsData) => CmsData)
   const current = await readCmsDataAsync();
   const next = updater(current);
   return writeCmsDataAsync(next);
+}
+
+export async function saveUploadedImageAsync(
+  filename: string,
+  buffer: Buffer,
+  contentType: string
+): Promise<string> {
+  if (hasBlobStore) {
+    const blob = await put(`uploads/${filename}`, buffer, {
+      access: "public",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType,
+    });
+    return blob.url;
+  }
+
+  ensureDirs();
+  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+  return `/uploads/${filename}`;
+}
+
+export async function deleteUploadedImageAsync(urlOrPath: string) {
+  if (!hasBlobStore || !urlOrPath.includes("blob.vercel-storage.com")) {
+    return;
+  }
+  try {
+    await del(urlOrPath);
+  } catch (error) {
+    console.error("Failed to delete blob image:", error);
+  }
 }

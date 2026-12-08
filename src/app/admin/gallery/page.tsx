@@ -130,12 +130,15 @@ export default function AdminGalleryAndReviewsPage() {
           type: "ok",
           text: persistedToServer
             ? "Success story saved globally and published to the Gallery!"
-            : "Success story added to Gallery! Note: configure Cloudflare KV (UMANG_KV) or run on Node server for cross-device sync.",
+            : "Success story saved locally.",
         });
       }
       resetForm();
-    } catch {
-      setStatusMsg({ type: "err", text: "Failed to save success story." });
+    } catch (err) {
+      setStatusMsg({
+        type: "err",
+        text: err instanceof Error ? err.message : "Failed to save success story.",
+      });
     } finally {
       setSaving(false);
     }
@@ -520,7 +523,7 @@ export default function AdminGalleryAndReviewsPage() {
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono outline-none focus:border-[#e52928]"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                Or set <code>GOOGLE_PLACES_API_KEY</code> in Cloudflare Pages environment variables.
+                Or set <code>GOOGLE_PLACES_API_KEY</code> in Vercel environment variables.
               </p>
             </div>
 

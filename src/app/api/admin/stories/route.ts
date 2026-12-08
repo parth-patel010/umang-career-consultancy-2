@@ -1,9 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
-import { updateCmsDataAsync } from "@/lib/cms/store";
+import { requireAdmin, unauthorizedResponse } from "@/lib/cms/auth";
+import { revalidateSite } from "@/lib/cms/revalidate";
 import { sanitizePlainText } from "@/lib/cms/sanitizeRichText";
+import {
+  deleteUploadedImageAsync,
+  saveUploadedImageAsync,
+  updateCmsDataAsync,
+} from "@/lib/cms/store";
 import type { CmsSuccessStory } from "@/lib/cms/types";
 
+function decodeDataUri(dataUri: string): { buffer: Buffer; contentType: string; ext: string } | null {
+  const match = /^data:([^;]+);base64,([\s\S]+)$/.exec(dataUri || "");
+  if (!match) return null;
+  const contentType = match[1];
+  const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
+  return {
+    buffer: Buffer.from(match[2], "base64"),
+    contentType,
+    ext,
+  };
+}
+
+async function resolveStoryImage(storyId: string, imageSrc: string): Promise<string> {
+  if (!imageSrc.startsWith("data:")) return imageSrc;
+  const decoded = decodeDataUri(imageSrc);
+  if (!decoded) return imageSrc;
+  const filename = `gallery-${storyId}-${Date.now()}.${decoded.ext}`;
+  return saveUploadedImageAsync(filename, decoded.buffer, decoded.contentType);
+}
+
 export async function POST(request: NextRequest) {
+  if (!(await requireAdmin(request))) {
+    return unauthorizedResponse();
+  }
+
   try {
     const body = await request.json();
     if (body.action === "toggleDefault" && typeof body.defaultId === "string") {
@@ -18,6 +48,7 @@ export async function POST(request: NextRequest) {
           hiddenDefaultStoryIds: nextHidden,
         };
       });
+      revalidateSite(["/gallery", "/success-stories"]);
       return NextResponse.json({
         persisted: true,
         customStories: updated.customStories ?? [],
@@ -30,21 +61,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Name and image are required." }, { status: 400 });
     }
 
+    const storyId = raw.id || `story-${Date.now()}`;
+    const storedImageSrc = await resolveStoryImage(storyId, raw.imageSrc);
+
     const story: CmsSuccessStory = {
-      id: raw.id || `story-${Date.now()}`,
+      id: storyId,
       name: sanitizePlainText(raw.name),
       from: sanitizePlainText(raw.from || "Vadodara, Gujarat"),
       visa: sanitizePlainText(raw.visa || "Visa"),
-      imageSrc: raw.imageSrc,
+      imageSrc: storedImageSrc,
       description: raw.description ? sanitizePlainText(raw.description) : undefined,
       createdAt: raw.createdAt || new Date().toISOString(),
     };
 
     const updated = await updateCmsDataAsync((current) => ({
       ...current,
-      customStories: [story, ...(current.customStories ?? [])],
+      customStories: [story, ...(current.customStories ?? []).filter((s) => s.id !== storyId)],
     }));
 
+    revalidateSite(["/gallery", "/success-stories"]);
     return NextResponse.json({
       persisted: true,
       customStories: updated.customStories ?? [],
@@ -59,6 +94,10 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!(await requireAdmin(request))) {
+    return unauthorizedResponse();
+  }
+
   try {
     const { id, patch } = (await request.json()) as {
       id?: string;
@@ -67,6 +106,11 @@ export async function PUT(request: NextRequest) {
     if (!id || !patch) {
       return NextResponse.json({ error: "Missing story ID or patch." }, { status: 400 });
     }
+
+    const nextImageSrc =
+      patch.imageSrc && patch.imageSrc.startsWith("data:")
+        ? await resolveStoryImage(id, patch.imageSrc)
+        : patch.imageSrc;
 
     const updated = await updateCmsDataAsync((current) => ({
       ...current,
@@ -80,12 +124,13 @@ export async function PUT(request: NextRequest) {
               ...(patch.description !== undefined
                 ? { description: sanitizePlainText(patch.description) }
                 : {}),
-              ...(patch.imageSrc !== undefined ? { imageSrc: patch.imageSrc } : {}),
+              ...(nextImageSrc !== undefined ? { imageSrc: nextImageSrc } : {}),
             }
           : item
       ),
     }));
 
+    revalidateSite(["/gallery", "/success-stories"]);
     return NextResponse.json({
       persisted: true,
       customStories: updated.customStories ?? [],
@@ -100,17 +145,31 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (!(await requireAdmin(request))) {
+    return unauthorizedResponse();
+  }
+
   try {
     const { id } = (await request.json()) as { id?: string };
     if (!id) {
       return NextResponse.json({ error: "Missing story ID." }, { status: 400 });
     }
 
-    const updated = await updateCmsDataAsync((current) => ({
-      ...current,
-      customStories: (current.customStories ?? []).filter((item) => item.id !== id),
-    }));
+    let removedImage = "";
+    const updated = await updateCmsDataAsync((current) => {
+      const target = (current.customStories ?? []).find((item) => item.id === id);
+      if (target?.imageSrc) removedImage = target.imageSrc;
+      return {
+        ...current,
+        customStories: (current.customStories ?? []).filter((item) => item.id !== id),
+      };
+    });
 
+    if (removedImage) {
+      await deleteUploadedImageAsync(removedImage);
+    }
+
+    revalidateSite(["/gallery", "/success-stories"]);
     return NextResponse.json({
       persisted: true,
       customStories: updated.customStories ?? [],

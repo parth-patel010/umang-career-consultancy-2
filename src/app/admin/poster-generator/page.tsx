@@ -775,14 +775,18 @@ export default function PosterGeneratorPage() {
                     type="button"
                     disabled={savedToGallery}
                     onClick={async () => {
-                      await addGalleryStory({
-                        name: candidateName.trim() || "Achiever",
-                        from: university.trim() || "Vadodara, Gujarat",
-                        visa: `${selectedCountry} ${visaType}`.trim(),
-                        description: course.trim() ? `Program: ${course.trim()}` : undefined,
-                        imageSrc: generatedImage,
-                      });
-                      setSavedToGallery(true);
+                      try {
+                        await addGalleryStory({
+                          name: candidateName.trim() || "Achiever",
+                          from: university.trim() || "Vadodara, Gujarat",
+                          visa: `${selectedCountry} ${visaType}`.trim(),
+                          description: course.trim() ? `Program: ${course.trim()}` : undefined,
+                          imageSrc: generatedImage,
+                        });
+                        setSavedToGallery(true);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not add poster to gallery.");
+                      }
                     }}
                     className={`w-full py-2.5 px-4 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 ${
                       savedToGallery

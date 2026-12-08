@@ -5,6 +5,8 @@ import PublicShell from "@/components/PublicShell";
 import { siteContent, type SiteContent } from "@/content/cmsDefaults";
 import { getMergedPageData } from "@/lib/cms/content";
 
+export const dynamic = "force-dynamic";
+
 const poppins = Poppins({
   weight: ["400", "500", "600", "700"],
   subsets: ["latin"],

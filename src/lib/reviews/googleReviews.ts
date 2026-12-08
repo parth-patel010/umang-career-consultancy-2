@@ -38,9 +38,6 @@ const KEY_STORAGE = "umang_google_places_api_key";
 const OVERRIDE_COUNT_STORAGE = "umang_google_review_count_override";
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 export const REVIEWS_UPDATED_EVENT = "umang:reviews-updated";
-const CLOUDFLARE_CMS_API =
-  process.env.NEXT_PUBLIC_UMANG_CMS_API_URL?.trim() ||
-  "https://umang-cms-api.inquiry-pmwebsolutions.workers.dev";
 
 export const INITIAL_REVIEWS: ReviewItem[] = [
   {
@@ -243,7 +240,7 @@ export async function saveGoogleReviewsSettings({
   }
 
   try {
-    await fetch(`${CLOUDFLARE_CMS_API}/google-reviews-config`, {
+    await fetch("/api/public/google-reviews", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -300,47 +297,40 @@ export async function fetchGoogleReviewsSummary(forceRefresh = false): Promise<G
     const base = getDefaultSummary();
     const clientApiKey = getSavedGooglePlacesKey();
 
-    // 1. Try Cloudflare KV edge Worker & server endpoint first
-    const serverEndpoints = [
-      clientApiKey
-        ? `${CLOUDFLARE_CMS_API}/google-reviews?key=${encodeURIComponent(clientApiKey)}${forceRefresh ? "&force=1" : ""}`
-        : `${CLOUDFLARE_CMS_API}/google-reviews${forceRefresh ? "?force=1" : ""}`,
-      clientApiKey
+    // 1. Fetch from Vercel Next.js API route
+    try {
+      const apiUrl = clientApiKey
         ? `/api/public/google-reviews?key=${encodeURIComponent(clientApiKey)}`
-        : "/api/public/google-reviews",
-    ];
-    for (const apiUrl of serverEndpoints) {
-      try {
-        const res = await fetch(apiUrl, { cache: "no-store" });
-        const contentType = res.headers.get("content-type") || "";
-        if (res.ok && contentType.includes("application/json")) {
-          const data = await res.json();
-          if (data && data.configured && !data.error) {
-            const fetchedReviews = Array.isArray(data.reviews)
-              ? filterHighRatedReviews(data.reviews)
-              : [];
-            const merged = filterHighRatedReviews([...fetchedReviews, ...INITIAL_REVIEWS]);
-            const summary: GoogleReviewsSummary = {
-              reviews: merged,
-              averageRating: Number(data.rating) || 5.0,
-              totalReviewCount: Number(data.userRatingCount) || base.totalReviewCount,
-              source: "google_api",
-              lastFetchedAt: Date.now(),
-            };
-            localStorage.setItem(CACHE_KEY, JSON.stringify(summary));
-            window.dispatchEvent(new CustomEvent(REVIEWS_UPDATED_EVENT, { detail: summary }));
-            return summary;
-          }
-          if (data && data.manualReviewCount && Number(data.manualReviewCount) > 0) {
-            return {
-              ...base,
-              totalReviewCount: Number(data.manualReviewCount),
-            };
-          }
+        : "/api/public/google-reviews";
+      const res = await fetch(apiUrl, { cache: "no-store" });
+      const contentType = res.headers.get("content-type") || "";
+      if (res.ok && contentType.includes("application/json")) {
+        const data = await res.json();
+        if (data && data.configured && !data.error) {
+          const fetchedReviews = Array.isArray(data.reviews)
+            ? filterHighRatedReviews(data.reviews)
+            : [];
+          const merged = filterHighRatedReviews([...fetchedReviews, ...INITIAL_REVIEWS]);
+          const summary: GoogleReviewsSummary = {
+            reviews: merged,
+            averageRating: Number(data.rating) || 5.0,
+            totalReviewCount: Number(data.userRatingCount) || base.totalReviewCount,
+            source: "google_api",
+            lastFetchedAt: Date.now(),
+          };
+          localStorage.setItem(CACHE_KEY, JSON.stringify(summary));
+          window.dispatchEvent(new CustomEvent(REVIEWS_UPDATED_EVENT, { detail: summary }));
+          return summary;
         }
-      } catch {
-        // try next endpoint
+        if (data && data.manualReviewCount && Number(data.manualReviewCount) > 0) {
+          return {
+            ...base,
+            totalReviewCount: Number(data.manualReviewCount),
+          };
+        }
       }
+    } catch {
+      // fall through to direct Places API v1
     }
 
     // 2. Direct client-side Google Places API v1 fallback (supports CORS natively)
