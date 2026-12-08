@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+.env
+.env.*
+!.env.example
+proof
+scratch
+data
+ADMIN_CREDENTIALS.txt

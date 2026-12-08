@@ -35,7 +35,7 @@ export default function SuccessStoriesContent() {
     <main className="bg-white">
       {/* Hero Section */}
       <section className="relative bg-gradient-to-br from-[#0a1e38] via-[#0f2a4a] to-[#0a1e38] py-20 md:py-28">
-        <div className="absolute inset-0 bg-[url('/grid-pattern.svg')] opacity-5" />
+        <div className="absolute inset-0 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:20px_20px] opacity-10" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white tracking-tight">
             Gallery
