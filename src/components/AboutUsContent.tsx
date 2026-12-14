@@ -360,10 +360,10 @@ export default function AboutUsContent() {
             >
               <InstagramReelCard
                 reelId="DeECshhOK0Y"
-                permalink="https://www.instagram.com/reel/DeECshhOK0Y/"
+                permalink="https://www.instagram.com/umangcareer2022/"
                 title="Umang Career Consultancy - Office Showcase Instagram Reel"
-                buttonLabel="Watch on Instagram (@vinteriorsdesignstudio)"
-                caption="Office Showcase • Vardhaman Interiors"
+                buttonLabel="Watch on Instagram (@umangcareer2022)"
+                caption="Office Showcase • @umangcareer2022"
               />
             </div>
 
