@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     const filename = `${Date.now()}-${randomUUID().slice(0, 8)}${extension}`;
     const buffer = Buffer.from(await file.arrayBuffer());
 
-    const url = await saveUploadedImageAsync(filename, buffer, contentType);
+    const url = await saveUploadedImageAsync(filename, buffer);
     return NextResponse.json({ url, filename });
   } catch (error) {
     console.error("Admin upload failed:", error);

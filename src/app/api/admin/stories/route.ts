@@ -26,7 +26,7 @@ async function resolveStoryImage(storyId: string, imageSrc: string): Promise<str
   const decoded = decodeDataUri(imageSrc);
   if (!decoded) return imageSrc;
   const filename = `gallery-${storyId}-${Date.now()}.${decoded.ext}`;
-  return saveUploadedImageAsync(filename, decoded.buffer, decoded.contentType);
+  return saveUploadedImageAsync(filename, decoded.buffer);
 }
 
 export async function POST(request: NextRequest) {

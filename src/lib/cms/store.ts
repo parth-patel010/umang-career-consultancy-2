@@ -1,11 +1,9 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { del, list, put } from "@vercel/blob";
 import { CmsData } from "./types";
 
 const isVercel = Boolean(process.env.VERCEL);
-const hasBlobStore = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
 const DATA_DIR = isVercel
   ? path.join(os.tmpdir(), "umang-cms-data")
@@ -15,10 +13,18 @@ const UPLOADS_DIR = isVercel
   ? path.join(os.tmpdir(), "umang-cms-uploads")
   : path.join(process.cwd(), "public", "uploads");
 
-const BLOB_CMS_PATH = "cms/cms-data.json";
+function getStorageConfig() {
+  const url = (process.env.UMANG_STORAGE_URL || "").trim().replace(/\/+$/, "");
+  const token = (process.env.UMANG_STORAGE_TOKEN || "").trim();
+  return {
+    enabled: Boolean(url && token),
+    url,
+    token,
+  };
+}
 
-export function isBlobConfigured() {
-  return hasBlobStore;
+export function isRemoteStorageConfigured() {
+  return getStorageConfig().enabled;
 }
 
 export function defaultCmsData(): CmsData {
@@ -76,20 +82,20 @@ function writeCmsDataLocal(data: CmsData) {
 }
 
 export async function readCmsDataAsync(): Promise<CmsData> {
-  if (hasBlobStore) {
+  const storage = getStorageConfig();
+  if (storage.enabled) {
     try {
-      const { blobs } = await list({ prefix: BLOB_CMS_PATH, limit: 10 });
-      const blob = blobs.find((item) => item.pathname === BLOB_CMS_PATH) || blobs[0];
-      if (!blob) {
-        return readCmsDataLocal();
-      }
-      const res = await fetch(`${blob.url}?t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(`${storage.url}/storage.php?action=read_cms`, {
+        headers: { "X-Umang-Token": storage.token },
+        cache: "no-store",
+      });
       if (res.ok) {
         const parsed = (await res.json()) as Partial<CmsData>;
         return { ...defaultCmsData(), ...parsed };
       }
+      console.error("Storage read failed with status:", res.status);
     } catch (error) {
-      console.error("Failed to read CMS data from Vercel Blob:", error);
+      console.error("Failed to read CMS data from VPS storage:", error);
     }
   }
   return readCmsDataLocal();
@@ -101,14 +107,20 @@ export async function writeCmsDataAsync(data: CmsData) {
     updatedAt: new Date().toISOString(),
   };
 
-  if (hasBlobStore) {
-    await put(BLOB_CMS_PATH, JSON.stringify(payload, null, 2), {
-      access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: "application/json",
-      cacheControlMaxAge: 0,
+  const storage = getStorageConfig();
+  if (storage.enabled) {
+    const res = await fetch(`${storage.url}/storage.php?action=write_cms`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Umang-Token": storage.token,
+      },
+      body: JSON.stringify(payload),
     });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`VPS storage write failed (${res.status}): ${errText}`);
+    }
     return payload;
   }
 
@@ -124,31 +136,65 @@ export async function updateCmsDataAsync(updater: (current: CmsData) => CmsData)
 
 export async function saveUploadedImageAsync(
   filename: string,
-  buffer: Buffer,
-  contentType: string
+  buffer: Buffer
 ): Promise<string> {
-  if (hasBlobStore) {
-    const blob = await put(`uploads/${filename}`, buffer, {
-      access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType,
+  const safeName = path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, "");
+  const storage = getStorageConfig();
+
+  if (storage.enabled) {
+    const res = await fetch(`${storage.url}/storage.php?action=upload`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Umang-Token": storage.token,
+      },
+      body: JSON.stringify({
+        filename: safeName,
+        contentBase64: buffer.toString("base64"),
+      }),
     });
-    return blob.url;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`VPS image upload failed (${res.status}): ${errText}`);
+    }
+    const result = (await res.json()) as { filename?: string };
+    const storedName = result.filename || safeName;
+    return `/api/public/image?file=${encodeURIComponent(storedName)}`;
   }
 
   ensureDirs();
-  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
-  return `/uploads/${filename}`;
+  fs.writeFileSync(path.join(UPLOADS_DIR, safeName), buffer);
+  return `/uploads/${safeName}`;
 }
 
 export async function deleteUploadedImageAsync(urlOrPath: string) {
-  if (!hasBlobStore || !urlOrPath.includes("blob.vercel-storage.com")) {
-    return;
+  const storage = getStorageConfig();
+  if (!storage.enabled || !urlOrPath) return;
+
+  let filename = "";
+  if (urlOrPath.includes("file=")) {
+    try {
+      const parsed = new URL(urlOrPath, "https://umangcareer.in");
+      filename = parsed.searchParams.get("file") || "";
+    } catch {
+      return;
+    }
+  } else if (urlOrPath.startsWith("/uploads/")) {
+    filename = path.basename(urlOrPath);
   }
+
+  if (!filename) return;
+
   try {
-    await del(urlOrPath);
+    await fetch(`${storage.url}/storage.php?action=delete`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Umang-Token": storage.token,
+      },
+      body: JSON.stringify({ filename }),
+    });
   } catch (error) {
-    console.error("Failed to delete blob image:", error);
+    console.error("Failed to delete VPS image:", error);
   }
 }

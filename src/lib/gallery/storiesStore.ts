@@ -296,7 +296,7 @@ export async function toggleDefaultStoryVisibility(defaultId: string): Promise<G
 
 /**
  * Compresses an uploaded image File into a crisp JPEG data URI (max width 1200px)
- * so it uploads swiftly to Vercel Blob and renders cleanly in the gallery.
+ * so it uploads swiftly to image storage and renders cleanly in the gallery.
  */
 export async function compressGalleryImage(file: File): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
