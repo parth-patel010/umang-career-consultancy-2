@@ -8,6 +8,8 @@ export async function GET() {
   return NextResponse.json(
     {
       persisted: true,
+      folders: cms.galleryFolders ?? [],
+      hiddenDefaultFolderIds: cms.hiddenDefaultFolderIds ?? [],
       customStories: cms.customStories ?? [],
       hiddenDefaultIds: cms.hiddenDefaultStoryIds ?? [],
     },

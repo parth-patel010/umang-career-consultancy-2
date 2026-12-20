@@ -11,6 +11,7 @@ export default function AdminDashboardPage() {
   const [unread, setUnread] = useState(0);
   const [pageCount, setPageCount] = useState(0);
   const [storyCount, setStoryCount] = useState(() => getInitialGalleryState().allStories.length);
+  const [folderCount, setFolderCount] = useState(() => getInitialGalleryState().visibleFolders.length);
   const { totalReviewCount, averageRating } = useGoogleReviews();
 
   useEffect(() => {
@@ -37,14 +38,17 @@ export default function AdminDashboardPage() {
       })
       .catch(() => {});
 
-    loadGalleryState().then((s) => setStoryCount(s.allStories.length));
+    loadGalleryState().then((s) => {
+      setStoryCount(s.allStories.length);
+      setFolderCount(s.visibleFolders.length);
+    });
   }, []);
 
   const cards = [
     {
       href: "/admin/gallery",
-      title: "Gallery & Success Stories",
-      detail: `${storyCount} gallery stories • Google ${averageRating.toFixed(1)}★ (${totalReviewCount} reviews)`,
+      title: "Gallery & Folders",
+      detail: `${folderCount} folders • ${storyCount} photos • Google ${averageRating.toFixed(1)}★ (${totalReviewCount})`,
     },
     {
       href: "/admin/poster-generator",

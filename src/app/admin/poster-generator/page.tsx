@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { addGalleryStory } from "@/lib/gallery/storiesStore";
+import { addGalleryStory, DEFAULT_FOLDER_VISA_ID } from "@/lib/gallery/storiesStore";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 const GALLERY_POSTERS = [
@@ -777,6 +777,7 @@ export default function PosterGeneratorPage() {
                     onClick={async () => {
                       try {
                         await addGalleryStory({
+                          folderId: DEFAULT_FOLDER_VISA_ID,
                           name: candidateName.trim() || "Achiever",
                           from: university.trim() || "Vadodara, Gujarat",
                           visa: `${selectedCountry} ${visaType}`.trim(),

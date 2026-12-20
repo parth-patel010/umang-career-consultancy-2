@@ -11,8 +11,19 @@ export interface ContactSubmission {
   emailed: boolean;
 }
 
+export interface CmsGalleryFolder {
+  id: string;
+  name: string;
+  description?: string;
+  coverImage?: string;
+  createdAt?: string;
+  order?: number;
+  isDefault?: boolean;
+}
+
 export interface CmsSuccessStory {
   id: string;
+  folderId?: string;
   name: string;
   from: string;
   visa: string;
@@ -25,6 +36,8 @@ export interface CmsData {
   submissions: ContactSubmission[];
   mediaOverrides: Record<string, string>;
   contentOverrides: Record<string, string>;
+  galleryFolders?: CmsGalleryFolder[];
+  hiddenDefaultFolderIds?: string[];
   customStories?: CmsSuccessStory[];
   hiddenDefaultStoryIds?: string[];
   updatedAt: string;
